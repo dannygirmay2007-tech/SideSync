@@ -1,3 +1,4 @@
+import heapq
 import random
 from dataclasses import dataclass
 from itertools import combinations
@@ -17,6 +18,12 @@ RANK_WEIGHT = 1.5
 # For odd numbers: the short team is treated as having an extra player worth
 # this fraction of an average player.
 GHOST_FRACTION = 0.5
+
+# Mix it up: pick a random split scoring within max(best * MIX_MARGIN,
+# MIX_FLOOR) of the best one, from the KEEP_FAIREST fairest splits.
+MIX_MARGIN = 0.10
+MIX_FLOOR = 0.05
+KEEP_FAIREST = 50
 
 
 def rating(player, attribute):
@@ -121,9 +128,24 @@ def balance(players, mode="uneven", mix=False, rng=None):
                 for attribute in WEIGHTS
             }
 
-    best = min(_all_splits(players, ghost), key=lambda split: split.score)
-    best.neutral = neutral
-    return best
+    # One pass over every split, keeping only the fairest few (sorted, best
+    # first). The best is the answer; the rest are candidates for Mix it up.
+    fairest = heapq.nsmallest(KEEP_FAIREST, _all_splits(players, ghost),
+                              key=lambda split: split.score)
+    chosen = fairest[0]
+
+    if mix:
+        # "Almost as fair": within 10% of the best score, or within a small
+        # fixed amount so a perfect score of 0 still allows some variety.
+        limit = chosen.score + max(chosen.score * MIX_MARGIN, MIX_FLOOR)
+        alternatives = [s for s in fairest[1:] if s.score <= limit]
+        if alternatives:
+            chosen = (rng or random.Random()).choice(alternatives)
+            chosen.mixed = True
+        # No alternative close enough: keep the best (mixed stays False).
+
+    chosen.neutral = neutral
+    return chosen
 
 
 def _most_middle_player(players):

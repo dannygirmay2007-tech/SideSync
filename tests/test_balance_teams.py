@@ -1,3 +1,4 @@
+import random
 from dataclasses import dataclass
 
 from balancing import balance, rating
@@ -140,3 +141,32 @@ def test_three_players_neutral_mode():
 
     assert split.neutral is players[1]
     assert len(split.team_a) == len(split.team_b) == 1
+
+
+def same_split(s1, s2):
+    def ids(team):
+        return frozenset(id(p) for p in team)
+    return {ids(s1.team_a), ids(s1.team_b)} == {ids(s2.team_a), ids(s2.team_b)}
+
+
+def test_mix_returns_a_different_but_still_fair_split():
+    players = [make_player(f"P{i}", 6) for i in range(6)]   # every split scores 0
+
+    best = balance(players)
+    mixed = balance(players, mix=True, rng=random.Random(1))
+
+    assert mixed.mixed is True
+    assert not same_split(best, mixed)
+    assert mixed.score <= best.score + max(best.score * 0.10, 0.05)
+
+
+def test_mix_falls_back_to_best_when_nothing_is_close():
+    players = [make_player(n, r) for n, r in
+               [("Abel", 7), ("Dawit", 4), ("Joseph", 9), ("Kevin", 5),
+                ("Liam", 6), ("Sam", 3)]]
+
+    best = balance(players)
+    mixed = balance(players, mix=True, rng=random.Random(1))
+
+    assert mixed.mixed is False
+    assert same_split(best, mixed)
