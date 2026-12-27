@@ -37,8 +37,11 @@ changing how the app is used.
 ## Anti-goals
 
 - Mix it up must never return a clearly unfair split just to be different.
-- Generating must stay quick: under ~2 seconds for 23 players (the worst case:
-  11 a side plus one).
+- Generating must feel quick for normal groups: up to 22 players in a few
+  seconds. *(Amended while planning: a plain-Python prototype of the new scoring
+  took ~6–10 s for 23 players, 11 a side plus one. Danny said speed isn't a
+  worry, so we keep the code simple: no extra libraries or speed tricks, and 23
+  players may take ~10 s.)*
 
 ## Constraints
 
