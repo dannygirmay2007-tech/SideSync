@@ -2,7 +2,7 @@
 
 SideSync is a Flask web application I built to create fair teams for pickup soccer. Choosing teams by hand can be inconsistent, especially when every player brings different strengths, so I wanted to turn that real problem into a practical software project.
 
-Instead of relying on a single overall rating, SideSync compares players across football IQ, technical ability, and athleticism to find the most balanced matchup available. Building it gave me the chance to work with backend development, databases, CRUD operations, and a custom scoring algorithm in one complete application.
+Instead of relying on a single overall rating, SideSync compares players across technical ability, football IQ, teamwork, and athleticism to find the most balanced matchup available. Building it gave me the chance to work with backend development, databases, CRUD operations, and a custom scoring algorithm in one complete application.
 
 ## Technologies
 
@@ -17,25 +17,33 @@ Instead of relying on a single overall rating, SideSync compares players across 
 
 - Add, edit, and delete players
 - Store player ratings in SQLite
-- Rate players from 1–10 in three soccer-specific categories
+- Rate players from 1–10 (half points allowed) in four soccer-specific categories
 - Select the players participating in a session
-- Generate and compare every unique equal-team split
-- Automatically return the matchup with the lowest balance penalty
+- Compare every possible team split and return the fairest one
+- Handle odd numbers: uneven teams with a stronger short side, or one neutral player
+- **Mix it up** for a different split that is almost as fair
 
 ## Balancing Algorithm
 
-For every valid equal-team split, SideSync calculates each team's average rating in three categories and measures the absolute difference between the teams. Those differences are combined into a weighted balance penalty:
+SideSync tries every possible split of the selected players and scores how unfair each one is. The split with the lowest score wins.
+
+**1. Category averages.** For each rating, it compares the two teams' averages and weights the gap:
 
 ```text
 balance penalty =
-    (Football IQ difference × 0.45)
-  + (Technical Ability difference × 0.35)
+    (Technical Ability difference × 0.35)
+  + (Football IQ difference × 0.25)
+  + (Teamwork difference × 0.20)
   + (Athleticism difference × 0.20)
 ```
 
-The split with the lowest penalty is selected. Football IQ receives the greatest weight because awareness, positioning, and decision-making affect both attack and defense. Technical ability remains a major factor in possession and execution, while athleticism is weighted lower so pace or strength alone does not dominate the result.
+Technical ability carries the most weight because it drives possession and execution. Football IQ (awareness, positioning, decisions) and teamwork (passing, communication, tracking back) used to be one category; splitting them lets a weaker player who plays for the team count for what they bring. Athleticism is weighted lower so pace or strength alone does not dominate.
 
-The categories are compared separately instead of collapsing every player into one overall score. This preserves distinct player profiles: two players can have similar overall ability while contributing in very different ways. SideSync therefore balances the composition of each team, not just its total talent.
+**2. Team shape.** Equal averages can still hide a bad matchup: one star carrying the weakest players against a team of solid mid-level players. SideSync also compares the teams player by player (best vs best, second vs second, ...) and adds a penalty for big gaps, so stars are split up and both teams get a similar mix.
+
+**3. Odd numbers.** By default the teams are uneven (e.g. 5 v 4), and the short team is scored as if it had an extra half-strength player, so it gets stronger players to make up for being one short. Alternatively, the most middle-rated player can sit out as a neutral and the rest are split evenly.
+
+**4. Mix it up.** The same group always gets the same fairest split. **Mix it up** picks a different split whose score is within 10% of the best (or very close when the best is perfect), and never repeats the teams already on screen.
 
 ## Setup and Run
 
@@ -78,14 +86,17 @@ The categories are compared separately instead of collapsing every player into o
 
 5. Open the local address shown in the terminal.
 
+If you have an old `instance/sidesync.db` from before the teamwork rating was added, delete it; the app recreates it on start.
+
+To run the tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
+
 ## Usage
 
-1. Add each player and assign ratings for Football IQ, Technical Ability, and Athleticism.
+1. Add each player and assign ratings for Athleticism, Technical Ability, Football IQ, and Teamwork.
 2. Select the players participating in the current game.
 3. Choose **Generate Teams**.
 4. Review the two teams and their balance score; a lower score represents a closer matchup.
-
-SideSync requires an even number of selected players so both teams have the same size.
+5. With an odd number of players, switch between uneven teams and a neutral player. Use **Mix it up** for a different, almost-as-fair split.
 
 ## Project Status
 

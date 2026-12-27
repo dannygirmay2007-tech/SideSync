@@ -46,3 +46,12 @@ def test_edit_page_prefills_teamwork(client, add_players):
 
 def test_add_form_asks_for_teamwork(client):
     assert 'name="teamwork"' in client.get("/").get_data(as_text=True)
+
+
+def test_player_card_shows_teamwork(client, add_players):
+    add_players([("Abel", 5, 9), ("Dawit", 5, 2)])
+
+    page = client.get("/").get_data(as_text=True)
+
+    abel_card = page.split("Abel")[1].split("Dawit")[0]
+    assert "Teamwork" in abel_card and "9.0" in abel_card

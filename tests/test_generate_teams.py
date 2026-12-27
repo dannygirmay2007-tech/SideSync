@@ -78,3 +78,12 @@ def test_saved_teamwork_changes_the_split(client, add_players):
 
     shown = team_a_names(page, ["T1", "X", "T2", "Y"])
     assert len(shown & {"T1", "X"}) == 1
+
+
+def test_results_page_shows_each_players_teamwork(client, add_players):
+    ids = add_players([("A", 6, 9.5), ("B", 6, 2.5)])
+
+    page = post_ids(client, ids).get_data(as_text=True)
+
+    assert "Teamwork <strong>9.5</strong>" in page
+    assert "Teamwork <strong>2.5</strong>" in page
