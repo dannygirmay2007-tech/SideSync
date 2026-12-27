@@ -68,3 +68,13 @@ def test_mix_it_up_changes_the_teams_on_screen(client, add_players):
     shown = team_a_names(page, ["A", "B", "C", "D"])
     assert shown not in ({"A", "D"}, {"B", "C"})   # not the split we came from
     assert 'name="current_team_a"' in page          # next click can skip this one
+
+
+def test_saved_teamwork_changes_the_split(client, add_players):
+    # Identical except teamwork; added so the first split tried pairs both 10s.
+    ids = add_players([("T1", 6, 10), ("X", 6, 10), ("T2", 6, 2), ("Y", 6, 2)])
+
+    page = post_ids(client, ids).get_data(as_text=True)
+
+    shown = team_a_names(page, ["T1", "X", "T2", "Y"])
+    assert len(shown & {"T1", "X"}) == 1

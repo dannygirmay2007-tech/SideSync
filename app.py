@@ -28,6 +28,7 @@ class Player(db.Model):
     athleticism = db.Column(db.Float, nullable= False)
     technical = db.Column(db.Float, nullable= False)
     football_iq = db.Column(db.Float, nullable= False)
+    teamwork = db.Column(db.Float, nullable=False)
 
 @app.route("/", methods=["GET","POST"])
 def home():
@@ -46,7 +47,8 @@ def home():
     name= player_name,
     athleticism=float(request.form["athleticism"]),
     technical=float(request.form["technical"]),
-    football_iq=float(request.form["football_iq"])
+    football_iq=float(request.form["football_iq"]),
+    teamwork=float(request.form["teamwork"])
 )
 
         if player_name:
@@ -94,6 +96,7 @@ def edit_player(player_id):
         player.athleticism=float(request.form["athleticism"])
         player.technical=float(request.form["technical"])
         player.football_iq=float(request.form["football_iq"])
+        player.teamwork=float(request.form["teamwork"])
         db.session.commit()
     if request.method == "GET":
         return render_template(

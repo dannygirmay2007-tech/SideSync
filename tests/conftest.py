@@ -25,11 +25,17 @@ def client():
 @pytest.fixture
 def add_players(client):
     """Returns a function that saves players and gives back their ids.
-    Each player gets the same rating for all three attributes."""
-    def add(name_rating_pairs):
+
+    Each entry is (name, rating) or (name, rating, teamwork). The rating is
+    used for athleticism, technical and football IQ; teamwork defaults to it.
+    """
+    def add(entries):
         with flask_app.app_context():
-            players = [Player(name=name, athleticism=r, technical=r, football_iq=r)
-                       for name, r in name_rating_pairs]
+            players = []
+            for name, r, *rest in entries:
+                teamwork = rest[0] if rest else r
+                players.append(Player(name=name, athleticism=r, technical=r,
+                                      football_iq=r, teamwork=teamwork))
             db.session.add_all(players)
             db.session.commit()
             return [p.id for p in players]
