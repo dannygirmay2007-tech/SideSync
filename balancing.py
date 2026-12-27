@@ -14,15 +14,21 @@ WEIGHTS = {
 # carrying the weakest players while the other team is all medium players.
 RANK_WEIGHT = 1.5
 
+# For odd numbers: the short team is treated as having an extra player worth
+# this fraction of an average player.
+GHOST_FRACTION = 0.5
+
 
 def rating(player, attribute):
     """One of a player's ratings. Until teamwork is saved in the database
     (piece 2b), a missing teamwork rating falls back to football IQ, which
     used to cover teamwork."""
-    value = getattr(player, attribute, None)
-    if attribute == "teamwork" and value is None:
-        value = player.football_iq
-    return float(value)
+    if attribute == "teamwork":
+        teamwork = getattr(player, "teamwork", None)
+        if teamwork is None:
+            return float(player.football_iq)
+        return float(teamwork)
+    return float(getattr(player, attribute))
 
 
 def overall_strength(player):
@@ -97,7 +103,34 @@ def balance(players, mode="uneven", mix=False, rng=None):
     if len(players) < 2:
         raise ValueError("Need at least 2 players to make teams")
 
-    return min(_all_splits(players), key=lambda split: split.score)
+    neutral = None
+    ghost = None
+    if len(players) % 2 == 1:
+        if mode == "neutral":
+            # The most middle-rated player sits out of the split, so neither
+            # team gets a big boost from having them.
+            neutral = _most_middle_player(players)
+            players = [p for p in players if p is not neutral]
+        else:
+            # Uneven teams: the short team counts as having one extra player
+            # worth GHOST_FRACTION of an average player, so the balancing
+            # gives it stronger real players to make up for being one short.
+            ghost = {
+                attribute: GHOST_FRACTION
+                * sum(rating(p, attribute) for p in players) / len(players)
+                for attribute in WEIGHTS
+            }
+
+    best = min(_all_splits(players, ghost), key=lambda split: split.score)
+    best.neutral = neutral
+    return best
+
+
+def _most_middle_player(players):
+    """The player whose overall strength is closest to the group's median."""
+    strengths = sorted(overall_strength(p) for p in players)
+    median = strengths[len(strengths) // 2]  # odd group, so a real middle value
+    return min(players, key=lambda p: abs(overall_strength(p) - median))
 
 
 def balance_teams(selected_players):

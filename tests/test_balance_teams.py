@@ -104,3 +104,39 @@ def test_players_with_the_same_name_are_both_placed():
     everyone = split.team_a + split.team_b
     assert sum(p is a for p in everyone) == 1
     assert sum(p is b for p in everyone) == 1
+
+
+def test_odd_group_short_team_gets_stronger_players():
+    players = [make_player(n, r) for n, r in
+               [("A", 8), ("B", 6), ("C", 5), ("D", 4), ("E", 3)]]
+
+    split = balance(players)
+
+    short, long_ = sorted([split.team_a, split.team_b], key=len)
+    assert (len(short), len(long_)) == (2, 3)
+
+    def avg(team):
+        return sum(p.athleticism for p in team) / len(team)
+
+    assert avg(short) > avg(long_)
+    assert split.neutral is None
+
+
+def test_odd_group_neutral_mode_picks_the_middle_player():
+    players = [make_player(n, r) for n, r in
+               [("A", 8), ("B", 6), ("C", 5), ("D", 4), ("E", 3)]]
+
+    split = balance(players, mode="neutral")
+
+    assert split.neutral is players[2]          # rating 5 is the median
+    assert len(split.team_a) == len(split.team_b) == 2
+    assert players[2] not in split.team_a + split.team_b
+
+
+def test_three_players_neutral_mode():
+    players = [make_player(n, r) for n, r in [("A", 7), ("B", 5), ("C", 3)]]
+
+    split = balance(players, mode="neutral")
+
+    assert split.neutral is players[1]
+    assert len(split.team_a) == len(split.team_b) == 1
