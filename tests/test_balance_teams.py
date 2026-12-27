@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from app import balance_teams
+from balancing import balance_teams
 
 
 # balance_teams only reads these four attributes, so a tiny stand-in works
