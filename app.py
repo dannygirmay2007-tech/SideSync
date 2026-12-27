@@ -1,3 +1,5 @@
+import os
+
 from flask import Flask, render_template, request, redirect, url_for
 from flask_sqlalchemy import SQLAlchemy
 from itertools import combinations
@@ -8,7 +10,10 @@ app.config line defines where sqlite is stored
 db is defining it as a SQLAlchemy object.
 '''
 app = Flask(__name__)
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///sidesync.db"
+# Tests set SIDESYNC_DATABASE_URI to a throwaway database; normal runs use sidesync.db.
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+    "SIDESYNC_DATABASE_URI", "sqlite:///sidesync.db"
+)
 db = SQLAlchemy(app)
 
 class Player(db.Model):
@@ -79,6 +84,9 @@ def delete_player(player_id):
 @app.route("/players/<int:player_id>/edit", methods=["GET", "POST"])
 def edit_player(player_id):
     player = db.session.get(Player,player_id)
+    if player is None:
+        # No player with this id (e.g. deleted in another tab), so go back home.
+        return redirect(url_for("home"))
 
     if request.method == "POST":
         player_name = request.form["player_name"].strip()
