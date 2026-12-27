@@ -1,21 +1,22 @@
 from dataclasses import dataclass
 
-from balancing import balance_teams
+from balancing import balance, rating
 
 
-# balance_teams only reads these four attributes, so a tiny stand-in works
-# without a database. eq=False makes two players "the same" only if they are
-# the same object, just like real database Player rows.
+# balance only reads these attributes, so a tiny stand-in works without a
+# database. eq=False makes two players "the same" only if they are the same
+# object, just like real database Player rows.
 @dataclass(eq=False)
 class FakePlayer:
     name: str
     athleticism: float
     technical: float
     football_iq: float
+    teamwork: float | None = None  # not in the database until piece 2b
 
 
 def make_player(name, rating):
-    """A player with the same rating in all three attributes."""
+    """A player with the same rating in all three database attributes."""
     return FakePlayer(name, rating, rating, rating)
 
 
@@ -28,13 +29,12 @@ def test_every_player_lands_on_exactly_one_team():
                [("Abel", 7), ("Dawit", 4), ("Joseph", 9), ("Kevin", 5),
                 ("Liam", 6), ("Sam", 3)]]
 
-    team_a, team_b, _ = balance_teams(players)
-    assert team_a is not None and team_b is not None
+    split = balance(players)
 
-    assert len(team_a) == 3
-    assert len(team_b) == 3
-    assert names(team_a) | names(team_b) == names(players)
-    assert names(team_a) & names(team_b) == set()
+    assert len(split.team_a) == 3
+    assert len(split.team_b) == 3
+    assert names(split.team_a) | names(split.team_b) == names(players)
+    assert names(split.team_a) & names(split.team_b) == set()
 
 
 def test_two_stars_get_split_up():
@@ -44,14 +44,13 @@ def test_two_stars_get_split_up():
     weak_1 = make_player("Weak1", 2)
     weak_2 = make_player("Weak2", 2)
 
-    team_a, team_b, best_diff = balance_teams([star_1, weak_1, star_2, weak_2])
-    assert team_a is not None and team_b is not None
+    split = balance([star_1, weak_1, star_2, weak_2])
 
-    stars_on_a = names(team_a) & {"Star1", "Star2"}
-    stars_on_b = names(team_b) & {"Star1", "Star2"}
+    stars_on_a = names(split.team_a) & {"Star1", "Star2"}
+    stars_on_b = names(split.team_b) & {"Star1", "Star2"}
     assert len(stars_on_a) == 1
     assert len(stars_on_b) == 1
-    assert best_diff == 0
+    assert split.score == 0
 
 
 def test_finds_the_perfect_split_among_six_players():
@@ -59,11 +58,49 @@ def test_finds_the_perfect_split_among_six_players():
     players = [make_player(name, rating) for name, rating in
                [("A", 10), ("B", 10), ("C", 5), ("D", 5), ("E", 1), ("F", 1)]]
 
-    team_a, team_b, best_diff = balance_teams(players)
-    assert team_a is not None and team_b is not None
+    split = balance(players)
 
-    ratings_a = sorted(p.athleticism for p in team_a)
-    ratings_b = sorted(p.athleticism for p in team_b)
-    assert ratings_a == [1, 5, 10]
-    assert ratings_b == [1, 5, 10]
-    assert best_diff == 0
+    assert sorted(p.athleticism for p in split.team_a) == [1, 5, 10]
+    assert sorted(p.athleticism for p in split.team_b) == [1, 5, 10]
+    assert split.score == 0
+
+
+def test_star_is_not_carried_by_the_two_weakest():
+    ratings = [9, 5, 5, 5, 4, 4, 3, 3]
+    players = [make_player(f"P{i}", r) for i, r in enumerate(ratings)]
+
+    split = balance(players)
+
+    star_team = split.team_a if players[0] in split.team_a else split.team_b
+    threes_with_star = [p for p in star_team if p.athleticism == 3]
+    assert len(threes_with_star) < 2
+
+
+def test_teamwork_counts_when_rated():
+    # Identical except teamwork; listed so the first split tried pairs both 10s.
+    t1 = FakePlayer("T1", 6, 6, 6, teamwork=10)
+    x = FakePlayer("X", 6, 6, 6, teamwork=10)
+    t2 = FakePlayer("T2", 6, 6, 6, teamwork=2)
+    y = FakePlayer("Y", 6, 6, 6, teamwork=2)
+
+    split = balance([t1, x, t2, y])
+
+    assert sum(p.teamwork == 10 for p in split.team_a) == 1
+    assert sum(p.teamwork == 10 for p in split.team_b) == 1
+
+
+def test_missing_teamwork_uses_football_iq():
+    p = FakePlayer("P", athleticism=3, technical=4, football_iq=8)
+    assert rating(p, "teamwork") == 8
+
+
+def test_players_with_the_same_name_are_both_placed():
+    a = make_player("Joe", 5)
+    b = make_player("Joe", 5)
+    others = [make_player("Kim", 7), make_player("Lee", 3)]
+
+    split = balance([a, b, *others])
+
+    everyone = split.team_a + split.team_b
+    assert sum(p is a for p in everyone) == 1
+    assert sum(p is b for p in everyone) == 1

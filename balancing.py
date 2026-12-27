@@ -1,4 +1,103 @@
+import random
+from dataclasses import dataclass
 from itertools import combinations
+
+# How much each rating counts toward a fair split (Danny's call; sums to 1).
+WEIGHTS = {
+    "technical": 0.35,
+    "football_iq": 0.25,
+    "teamwork": 0.20,
+    "athleticism": 0.20,
+}
+
+# How strongly to penalize teams that are built differently, e.g. one star
+# carrying the weakest players while the other team is all medium players.
+RANK_WEIGHT = 1.5
+
+
+def rating(player, attribute):
+    """One of a player's ratings. Until teamwork is saved in the database
+    (piece 2b), a missing teamwork rating falls back to football IQ, which
+    used to cover teamwork."""
+    value = getattr(player, attribute, None)
+    if attribute == "teamwork" and value is None:
+        value = player.football_iq
+    return float(value)
+
+
+def overall_strength(player):
+    """A single number for how good a player is overall: the weighted sum."""
+    return sum(weight * rating(player, attribute)
+               for attribute, weight in WEIGHTS.items())
+
+
+def split_score(team_a, team_b, ghost=None):
+    """How unfair a split is. 0 is perfect; lower is fairer.
+
+    Two parts:
+    1. For each rating, the gap between the team averages, times its weight.
+    2. The teams compared player by player (best vs best, 2nd vs 2nd, ...),
+       so a team shouldn't be one star plus the weakest players.
+
+    ghost: for uneven teams, extra rating values added to the shorter team's
+    averages, as if it had one more (weaker) player. Used for odd numbers.
+    """
+    score = 0.0
+    for attribute, weight in WEIGHTS.items():
+        values_a = [rating(p, attribute) for p in team_a]
+        values_b = [rating(p, attribute) for p in team_b]
+        if ghost is not None:
+            if len(values_a) < len(values_b):
+                values_a.append(ghost[attribute])
+            elif len(values_b) < len(values_a):
+                values_b.append(ghost[attribute])
+        average_a = sum(values_a) / len(values_a)
+        average_b = sum(values_b) / len(values_b)
+        score += weight * abs(average_a - average_b)
+
+    ranked_a = sorted(map(overall_strength, team_a), reverse=True)
+    ranked_b = sorted(map(overall_strength, team_b), reverse=True)
+    gaps = [abs(a - b) for a, b in zip(ranked_a, ranked_b)]  # stops at shorter
+    score += RANK_WEIGHT * sum(gaps) / len(gaps)
+    return score
+
+
+@dataclass
+class Split:
+    """One way of dividing the players into two teams."""
+    team_a: list
+    team_b: list
+    score: float
+    neutral: object | None = None  # the neutral player, if there is one
+    mixed: bool = False            # True when Mix it up found a different split
+
+
+def _all_splits(players, ghost=None):
+    """Yield every possible split as a Split, each matchup once."""
+    team_a_size = len(players) // 2
+    same_size = len(players) % 2 == 0
+    for team_a in combinations(players, team_a_size):
+        # With equal team sizes, {A} vs {B} and {B} vs {A} are the same
+        # matchup, so only keep the version where the first player is on A.
+        # (With uneven sizes there are no mirror images to skip.)
+        if same_size and players[0] not in team_a:
+            continue
+        team_b = [p for p in players if p not in team_a]
+        yield Split(list(team_a), team_b, split_score(team_a, team_b, ghost))
+
+
+def balance(players, mode="uneven", mix=False, rng=None):
+    """Find the fairest split of the players into two teams.
+
+    mode: for odd numbers, "uneven" (e.g. 5v4) or "neutral".
+    mix:  return a different, almost-as-fair split instead of the best.
+    rng:  random number generator for mix (tests pass a seeded one).
+    """
+    players = list(players)
+    if len(players) < 2:
+        raise ValueError("Need at least 2 players to make teams")
+
+    return min(_all_splits(players), key=lambda split: split.score)
 
 
 def balance_teams(selected_players):
