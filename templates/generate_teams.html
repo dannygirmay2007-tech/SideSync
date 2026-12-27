@@ -17,7 +17,7 @@
 
             <div class="balance-score">
                 <span class="balance-score-label">Balance score</span>
-                <strong class="balance-score-value">{{ best_diff|round(3) }}</strong>
+                <strong class="balance-score-value">{{ split.score|round(3) }}</strong>
                 <span class="balance-score-hint">Lower is closer</span>
             </div>
         </header>
@@ -33,7 +33,7 @@
                 </div>
 
                 <div class="team-roster">
-                    {% for player in best_a_team %}
+                    {% for player in split.team_a %}
                         <article class="result-player-card">
                             <h3>{{ player.name }}</h3>
                             <div class="result-stats">
@@ -58,7 +58,7 @@
                 </div>
 
                 <div class="team-roster">
-                    {% for player in best_b_team %}
+                    {% for player in split.team_b %}
                         <article class="result-player-card">
                             <h3>{{ player.name }}</h3>
                             <div class="result-stats">
@@ -72,8 +72,42 @@
             </section>
         </div>
 
+        {% if split.neutral %}
+        <p class="section-copy">Neutral: {{ split.neutral.name }}</p>
+        {% endif %}
+
+        {% if mix_requested and not split.mixed %}
+        <p class="section-copy">No other split is close enough to fair — these are still the fairest teams.</p>
+        {% endif %}
+
         <div class="results-actions">
             <a class="btn btn-secondary" href="{{ url_for('home') }}">← Back to Players</a>
+
+            {# Mix it up: re-send the same players and ask for a different fair split. #}
+            <form method="POST" action="{{ url_for('generate_teams') }}">
+                {% for player_id in player_ids %}
+                <input type="hidden" name="player_ids" value="{{ player_id }}">
+                {% endfor %}
+                <input type="hidden" name="mode" value="{{ mode }}">
+                <input type="hidden" name="mix" value="1">
+                <button class="btn btn-primary" type="submit">Mix it up</button>
+            </form>
+
+            {# Odd numbers only: switch between uneven teams and a neutral player. #}
+            {% if player_ids|length is odd %}
+            <form method="POST" action="{{ url_for('generate_teams') }}">
+                {% for player_id in player_ids %}
+                <input type="hidden" name="player_ids" value="{{ player_id }}">
+                {% endfor %}
+                {% if mode == "neutral" %}
+                <input type="hidden" name="mode" value="uneven">
+                <button class="btn btn-secondary" type="submit">Use uneven teams</button>
+                {% else %}
+                <input type="hidden" name="mode" value="neutral">
+                <button class="btn btn-secondary" type="submit">Use a neutral instead</button>
+                {% endif %}
+            </form>
+            {% endif %}
         </div>
     </main>
 </body>

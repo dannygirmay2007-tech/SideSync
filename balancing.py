@@ -85,18 +85,60 @@ class Split:
     mixed: bool = False            # True when Mix it up found a different split
 
 
-def _all_splits(players, ghost=None):
-    """Yield every possible split as a Split, each matchup once."""
-    team_a_size = len(players) // 2
-    same_size = len(players) % 2 == 0
-    for team_a in combinations(players, team_a_size):
-        # With equal team sizes, {A} vs {B} and {B} vs {A} are the same
-        # matchup, so only keep the version where the first player is on A.
-        # (With uneven sizes there are no mirror images to skip.)
-        if same_size and players[0] not in team_a:
-            continue
-        team_b = [p for p in players if p not in team_a]
-        yield Split(list(team_a), team_b, split_score(team_a, team_b, ghost))
+def _fairest_splits(players, ghost, keep):
+    """Score every possible split and return the `keep` fairest, best first.
+
+    Same scoring as split_score (a test checks they agree), but each player's
+    ratings and overall strength are worked out once up front instead of
+    once per split: 22 players have about 350,000 splits.
+    """
+    # Strongest first. combinations() keeps this order, so every team below
+    # is already sorted by strength and the player-by-player comparison
+    # needs no sorting.
+    players = sorted(players, key=overall_strength, reverse=True)
+    count = len(players)
+    size_a = count // 2           # team A is the short team when sizes differ
+    size_b = count - size_a
+    everyone = range(count)
+
+    columns = [[rating(p, attribute) for p in players] for attribute in WEIGHTS]
+    totals = [sum(column) for column in columns]
+    weights = list(WEIGHTS.values())
+    extras = [ghost[attribute] for attribute in WEIGHTS] if ghost else [0.0] * 4
+    use_ghost = ghost is not None and size_a < size_b
+    strengths = [overall_strength(p) for p in players]
+
+    def score(team_a):
+        in_a = set(team_a)
+        team_b = [i for i in everyone if i not in in_a]
+        result = 0.0
+        for column, total, weight, extra in zip(columns, totals, weights, extras):
+            sum_a = sum(map(column.__getitem__, team_a))
+            if use_ghost:
+                average_a = (sum_a + extra) / (size_a + 1)
+            else:
+                average_a = sum_a / size_a
+            average_b = (total - sum_a) / size_b
+            result += weight * abs(average_a - average_b)
+        gaps = [abs(strengths[i] - strengths[j]) for i, j in zip(team_a, team_b)]
+        return result + RANK_WEIGHT * sum(gaps) / len(gaps)
+
+    # With equal team sizes, {A} vs {B} and {B} vs {A} are the same matchup,
+    # so only keep the version where player 0 is on team A. (With uneven
+    # sizes there are no mirror images to skip.)
+    same_size = size_a == size_b
+    scored = ((score(team_a), team_a)
+              for team_a in combinations(everyone, size_a)
+              if not same_size or team_a[0] == 0)
+    fairest = heapq.nsmallest(keep, scored, key=lambda pair: pair[0])
+
+    splits = []
+    for split_score_value, team_a in fairest:
+        in_a = set(team_a)
+        splits.append(Split([players[i] for i in team_a],
+                            [players[i] for i in everyone if i not in in_a],
+                            split_score_value))
+    return splits
 
 
 def balance(players, mode="uneven", mix=False, rng=None):
@@ -130,8 +172,7 @@ def balance(players, mode="uneven", mix=False, rng=None):
 
     # One pass over every split, keeping only the fairest few (sorted, best
     # first). The best is the answer; the rest are candidates for Mix it up.
-    fairest = heapq.nsmallest(KEEP_FAIREST, _all_splits(players, ghost),
-                              key=lambda split: split.score)
+    fairest = _fairest_splits(players, ghost, KEEP_FAIREST)
     chosen = fairest[0]
 
     if mix:
@@ -153,82 +194,3 @@ def _most_middle_player(players):
     strengths = sorted(overall_strength(p) for p in players)
     median = strengths[len(strengths) // 2]  # odd group, so a real middle value
     return min(players, key=lambda p: abs(overall_strength(p) - median))
-
-
-def balance_teams(selected_players):
-    """
-    Finds the most balanced possible split of the selected players.
-
-    Args:
-        selected_players: List of Player objects
-
-    Returns:
-        best_a_team: Best Team A
-        best_b_team: Best Team B
-        best_diff: Balance penalty for the matchup
-    """
-
-    possible_team_as = combinations(
-        selected_players,
-        len(selected_players) // 2
-    )
-
-    best_diff = None
-    best_a_team = None
-    best_b_team = None
-
-    for team_a in possible_team_as:
-
-        # Ignore duplicate matchups where Team A and Team B are just flipped
-        if selected_players[0] not in team_a:
-            continue
-
-        team_b = [
-            player
-            for player in selected_players
-            if player not in team_a
-        ]
-
-        team_a_iq_total = 0
-        team_a_tech_total = 0
-        team_a_athleticism_total = 0
-
-        team_b_iq_total = 0
-        team_b_tech_total = 0
-        team_b_athleticism_total = 0
-
-        for player in team_a:
-            team_a_iq_total += player.football_iq
-            team_a_tech_total += player.technical
-            team_a_athleticism_total += player.athleticism
-
-        for player in team_b:
-            team_b_iq_total += player.football_iq
-            team_b_tech_total += player.technical
-            team_b_athleticism_total += player.athleticism
-
-        team_a_iq_avg = team_a_iq_total / len(team_a)
-        team_a_tech_avg = team_a_tech_total / len(team_a)
-        team_a_athleticism_avg = team_a_athleticism_total / len(team_a)
-
-        team_b_iq_avg = team_b_iq_total / len(team_b)
-        team_b_tech_avg = team_b_tech_total / len(team_b)
-        team_b_athleticism_avg = team_b_athleticism_total / len(team_b)
-
-        iq_diff = abs(team_a_iq_avg - team_b_iq_avg) * 0.45
-        tech_diff = abs(team_a_tech_avg - team_b_tech_avg) * 0.35
-        athleticism_diff = (
-            abs(team_a_athleticism_avg - team_b_athleticism_avg) * 0.20
-        )
-
-        total_diff = iq_diff + tech_diff + athleticism_diff
-
-        if best_diff is None or total_diff < best_diff:
-            best_diff = total_diff
-
-            # Keep the Player objects so the template can use player.name,
-            # player.technical, etc.
-            best_a_team = team_a
-            best_b_team = team_b
-
-    return best_a_team, best_b_team, best_diff

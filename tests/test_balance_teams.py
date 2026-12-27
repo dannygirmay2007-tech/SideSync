@@ -1,6 +1,8 @@
 import random
 from dataclasses import dataclass
 
+import pytest
+
 from balancing import balance, rating
 
 
@@ -170,3 +172,37 @@ def test_mix_falls_back_to_best_when_nothing_is_close():
 
     assert mixed.mixed is False
     assert same_split(best, mixed)
+
+
+def _brute_force_best_score(players, ghost=None):
+    """The fairest score found the slow, obvious way, using split_score."""
+    from itertools import combinations
+    from balancing import split_score
+    size = len(players) // 2
+    return min(split_score(list(a), [p for p in players if p not in a], ghost)
+               for a in combinations(players, size))
+
+
+def test_fast_search_finds_the_same_best_score_as_brute_force():
+    rng = random.Random(7)
+    for n in (6, 7, 8, 9):
+        players = [FakePlayer(f"P{i}", rng.randint(1, 10), rng.randint(1, 10),
+                              rng.randint(1, 10), rng.choice([None, rng.randint(1, 10)]))
+                   for i in range(n)]
+        ghost = None
+        if n % 2:
+            from balancing import GHOST_FRACTION, WEIGHTS
+            ghost = {a: GHOST_FRACTION * sum(rating(p, a) for p in players) / n
+                     for a in WEIGHTS}
+        assert balance(players).score == pytest.approx(
+            _brute_force_best_score(players, ghost))
+
+
+def test_22_players_in_a_few_seconds():
+    # Spec: up to 22 players (11 a side) should take a few seconds.
+    import time
+    rng = random.Random(3)
+    players = [make_player(f"P{i}", rng.randint(2, 10)) for i in range(22)]
+    start = time.perf_counter()
+    balance(players)
+    assert time.perf_counter() - start < 5

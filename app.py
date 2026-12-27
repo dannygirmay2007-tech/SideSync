@@ -2,7 +2,7 @@ import os
 
 from flask import Flask, render_template, request, redirect, url_for
 from flask_sqlalchemy import SQLAlchemy
-from balancing import balance_teams
+from balancing import balance
 
 '''
 app is defining the app uses Flask object.
@@ -104,27 +104,27 @@ def edit_player(player_id):
 
 @app.route("/generate-teams", methods=["POST"])
 def generate_teams():
-    player_ids = request.form.getlist("player_ids")
-
-    if len(player_ids) <= 1:
-        return "Not enough players"
-
-    if len(player_ids) % 2 != 0:
-        return "Uneven players. (Perhaps play with 1 neutral?)"
-
-    player_ids = [int(value) for value in player_ids]
+    player_ids = [int(value) for value in request.form.getlist("player_ids")]
+    mode = request.form.get("mode", "uneven")      # odd numbers: "uneven" or "neutral"
+    mix_requested = request.form.get("mix") == "1"  # True when Mix it up was clicked
 
     selected_players = db.session.execute(
         db.select(Player).where(Player.id.in_(player_ids))
     ).scalars().all()
 
-    best_a_team, best_b_team, best_diff = balance_teams(selected_players)
+    # Count the players actually found: an id can be stale if that player was
+    # deleted in another tab.
+    if len(selected_players) < 2:
+        return "Not enough players"
+
+    split = balance(selected_players, mode=mode, mix=mix_requested)
 
     return render_template(
         "generate_teams.html",
-        best_a_team=best_a_team,
-        best_b_team=best_b_team,
-        best_diff=best_diff
+        split=split,
+        player_ids=[player.id for player in selected_players],
+        mode=mode,
+        mix_requested=mix_requested,
     )
 with app.app_context():
     '''
