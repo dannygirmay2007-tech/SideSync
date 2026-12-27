@@ -141,12 +141,15 @@ def _fairest_splits(players, ghost, keep):
     return splits
 
 
-def balance(players, mode="uneven", mix=False, rng=None):
+def balance(players, mode="uneven", mix=False, rng=None, avoid=None):
     """Find the fairest split of the players into two teams.
 
-    mode: for odd numbers, "uneven" (e.g. 5v4) or "neutral".
-    mix:  return a different, almost-as-fair split instead of the best.
-    rng:  random number generator for mix (tests pass a seeded one).
+    mode:  for odd numbers, "uneven" (e.g. 5v4) or "neutral".
+    mix:   return a different, almost-as-fair split instead of the best.
+    rng:   random number generator for mix (tests pass a seeded one).
+    avoid: for mix, the players on one team of the split currently on
+           screen, so Mix it up never shows the same teams twice in a row.
+           Defaults to the best split.
     """
     players = list(players)
     if len(players) < 2:
@@ -179,7 +182,17 @@ def balance(players, mode="uneven", mix=False, rng=None):
         # "Almost as fair": within 10% of the best score, or within a small
         # fixed amount so a perfect score of 0 still allows some variety.
         limit = chosen.score + max(chosen.score * MIX_MARGIN, MIX_FLOOR)
-        alternatives = [s for s in fairest[1:] if s.score <= limit]
+        on_screen = frozenset(id(p) for p in (avoid if avoid is not None
+                                              else chosen.team_a))
+
+        def is_on_screen(split):
+            return on_screen in (frozenset(id(p) for p in split.team_a),
+                                 frozenset(id(p) for p in split.team_b))
+
+        # Any almost-as-fair split except the one already showing, so
+        # repeated clicks keep changing the teams (the best split counts too).
+        alternatives = [s for s in fairest
+                        if s.score <= limit and not is_on_screen(s)]
         if alternatives:
             chosen = (rng or random.Random()).choice(alternatives)
             chosen.mixed = True

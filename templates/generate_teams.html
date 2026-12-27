@@ -88,6 +88,9 @@
                 {% for player_id in player_ids %}
                 <input type="hidden" name="player_ids" value="{{ player_id }}">
                 {% endfor %}
+                {% for player in split.team_a %}
+                <input type="hidden" name="current_team_a" value="{{ player.id }}">
+                {% endfor %}
                 <input type="hidden" name="mode" value="{{ mode }}">
                 <input type="hidden" name="mix" value="1">
                 <button class="btn btn-primary" type="submit">Mix it up</button>

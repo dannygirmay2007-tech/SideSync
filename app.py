@@ -117,7 +117,11 @@ def generate_teams():
     if len(selected_players) < 2:
         return "Not enough players"
 
-    split = balance(selected_players, mode=mode, mix=mix_requested)
+    # The teams on screen when Mix it up was clicked, so it shows different ones.
+    current_team_a_ids = {int(value) for value in request.form.getlist("current_team_a")}
+    on_screen = [p for p in selected_players if p.id in current_team_a_ids] or None
+
+    split = balance(selected_players, mode=mode, mix=mix_requested, avoid=on_screen)
 
     return render_template(
         "generate_teams.html",

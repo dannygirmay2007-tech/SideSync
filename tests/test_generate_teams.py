@@ -48,3 +48,23 @@ def test_results_page_has_mix_button(client, add_players):
     ids = add_players([("A", 8), ("B", 6), ("C", 5), ("D", 4)])
 
     assert "Mix it up" in post_ids(client, ids).get_data(as_text=True)
+
+
+def team_a_names(page, all_names):
+    """Names shown in the Team A column (everything before the VS badge)."""
+    team_a_html = page.split('class="versus"')[0]
+    return {name for name in all_names if f"<h3>{name}</h3>" in team_a_html}
+
+
+def test_mix_it_up_changes_the_teams_on_screen(client, add_players):
+    # [6, 6, 5, 5]: the two perfect splits are A+C vs B+D and A+D vs B+C.
+    ids = add_players([("A", 6), ("B", 6), ("C", 5), ("D", 5)])
+    a, _, _, d = ids
+
+    # On screen: A+D vs B+C (not the split the app ranks first).
+    page = post_ids(client, ids, mix="1",
+                    current_team_a=[str(a), str(d)]).get_data(as_text=True)
+
+    shown = team_a_names(page, ["A", "B", "C", "D"])
+    assert shown not in ({"A", "D"}, {"B", "C"})   # not the split we came from
+    assert 'name="current_team_a"' in page          # next click can skip this one

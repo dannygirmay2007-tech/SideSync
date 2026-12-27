@@ -206,3 +206,19 @@ def test_22_players_in_a_few_seconds():
     start = time.perf_counter()
     balance(players)
     assert time.perf_counter() - start < 5
+
+
+def test_mix_never_repeats_the_split_on_screen():
+    # [6, 6, 5, 5]: two perfect splits (6+5 vs 6+5), one bad one (6+6 vs 5+5).
+    players = [make_player(n, r) for n, r in
+               [("A", 6), ("B", 6), ("C", 5), ("D", 5)]]
+    best = balance(players)
+
+    first_mix = balance(players, mix=True, avoid=best.team_a,
+                        rng=random.Random(1))
+    second_mix = balance(players, mix=True, avoid=first_mix.team_a,
+                         rng=random.Random(1))
+
+    assert not same_split(first_mix, best)
+    assert not same_split(second_mix, first_mix)
+    assert second_mix.mixed is True
