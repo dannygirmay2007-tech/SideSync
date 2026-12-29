@@ -1,7 +1,8 @@
 import os
 
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, abort, render_template, request, redirect, url_for
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect, text
 from balancing import balance
 
 '''
@@ -29,6 +30,9 @@ class Player(db.Model):
     technical = db.Column(db.Float, nullable= False)
     football_iq = db.Column(db.Float, nullable= False)
     teamwork = db.Column(db.Float, nullable=False)
+    # Ticked as here for today's game. Stays until changed, so next week starts
+    # with last week's group ticked.
+    is_here = db.Column(db.Boolean, nullable=False, default=False, server_default="0")
 
 @app.route("/", methods=["GET","POST"])
 def home():
@@ -48,7 +52,8 @@ def home():
     athleticism=float(request.form["athleticism"]),
     technical=float(request.form["technical"]),
     football_iq=float(request.form["football_iq"]),
-    teamwork=float(request.form["teamwork"])
+    teamwork=float(request.form["teamwork"]),
+    is_here=True,  # a newcomer just showed up, so they start ticked
 )
 
         if player_name:
@@ -105,11 +110,34 @@ def edit_player(player_id):
     )
     return redirect(url_for("home"))
 
+@app.route("/players/<int:player_id>/here", methods=["POST"])
+def set_here(player_id):
+    '''Save one tick. The home page's JavaScript calls this when a box changes.
+    here="1" ticks the player; anything else unticks them.'''
+    player = db.session.get(Player, player_id)
+    if player is None:
+        abort(404)
+    player.is_here = request.form.get("here") == "1"
+    db.session.commit()
+    return "", 204  # 204 = done, nothing to send back
+
+@app.route("/here/clear", methods=["POST"])
+def clear_here():
+    '''Untick everyone.'''
+    db.session.execute(db.update(Player).values(is_here=False))
+    db.session.commit()
+    return redirect(url_for("home"))
+
 @app.route("/generate-teams", methods=["POST"])
 def generate_teams():
     player_ids = [int(value) for value in request.form.getlist("player_ids")]
     mode = request.form.get("mode", "uneven")      # odd numbers: "uneven" or "neutral"
     mix_requested = request.form.get("mix") == "1"  # True when Mix it up was clicked
+
+    # Whatever is ticked when teams are generated is who's here, even if a
+    # tick's instant save never reached the server.
+    db.session.execute(db.update(Player).values(is_here=Player.id.in_(player_ids)))
+    db.session.commit()
 
     selected_players = db.session.execute(
         db.select(Player).where(Player.id.in_(player_ids))
@@ -133,10 +161,24 @@ def generate_teams():
         mode=mode,
         mix_requested=mix_requested,
     )
+def upgrade_schema(engine):
+    '''Add columns that newer versions of Player need to an older database,
+    keeping every saved player. create_all() only creates missing tables;
+    it never adds a column to a table that already exists.'''
+    inspector = inspect(engine)
+    if not inspector.has_table("players"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("players")}
+    if "is_here" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text(
+                "ALTER TABLE players ADD COLUMN is_here BOOLEAN NOT NULL DEFAULT 0"))
+
 with app.app_context():
     '''
     creates any missing database tables based on my models.
     '''
     db.create_all()
+    upgrade_schema(db.engine)
 if __name__ == "__main__":
     app.run(debug=True)
