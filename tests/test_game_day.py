@@ -131,3 +131,13 @@ def test_add_form_is_folded_when_there_are_players(client, add_players):
 
     assert re.search(r"<details", html)
     assert not re.search(r"<details[^>]*\bopen\b", html)
+
+
+def test_clear_asks_before_unticking_everyone(client, add_players):
+    add_players([("Abel", 5)])
+
+    html = client.get("/").get_data(as_text=True)
+    clear_form = re.search(r'<form[^>]*action="/here/clear"[^>]*>', html).group(0)
+
+    # Clear sits next to Generate: a mis-tap must not wipe the whole group.
+    assert "confirm(" in clear_form

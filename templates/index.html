@@ -29,7 +29,7 @@
                 </div>
 
                 <div class="heading-actions">
-                    <form method="POST" action="{{ url_for('clear_here') }}">
+                    <form method="POST" action="{{ url_for('clear_here') }}" onsubmit="return confirm('Untick everyone?')">
                         <button class="btn btn-secondary" type="submit">Clear</button>
                     </form>
                     <form id="team-form" method="POST" action="{{ url_for('generate_teams') }}" class="generate-form">
