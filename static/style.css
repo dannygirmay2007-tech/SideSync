@@ -335,7 +335,7 @@ input[type="checkbox"] {
 
 .player-form {
     display: grid;
-    grid-template-columns: 1.45fr repeat(3, minmax(120px, 0.8fr)) auto;
+    grid-template-columns: 1.45fr repeat(4, minmax(110px, 0.8fr)) auto;
     gap: 14px;
     align-items: end;
 }
@@ -505,6 +505,38 @@ input[type="checkbox"] {
     display: flex;
     justify-content: center;
     margin-top: 24px;
+}
+
+/* Game day: Clear + Generate side by side, the "+ Add someone new" fold-out,
+   and the one-line hint under each rating. */
+.heading-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.add-player {
+    margin-bottom: 24px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-soft);
+}
+
+.add-player summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.add-player[open] summary {
+    margin-bottom: 12px;
+}
+
+.field-hint {
+    color: var(--muted);
+    font-size: 0.72rem;
+    line-height: 1.3;
 }
 
 @media (max-width: 900px) {

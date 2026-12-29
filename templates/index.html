@@ -14,24 +14,68 @@
                 <h1 class="brand">SideSync</h1>
                 <p class="hero-copy">Create fair pickup soccer teams without the pre-game arguments.</p>
             </div>
-            <div class="player-count" aria-label="Player count">
-                <span class="player-count-number">{{ player_count }}</span>
-                <span class="player-count-label">players</span>
+            <div class="player-count" aria-label="Players here">
+                <span class="player-count-number" id="here-count">{{ here_count }}</span>
+                <span class="player-count-label">here of {{ player_count }}</span>
             </div>
         </header>
 
         <section class="panel">
             <div class="section-heading">
                 <div>
-                    <p class="eyebrow">Step 1</p>
-                    <h2>Select players</h2>
-                    <p class="section-copy">Choose an even number of players, then let SideSync find the most balanced split.</p>
+                    <p class="eyebrow">Game day</p>
+                    <h2>Who's here</h2>
+                    <p class="section-copy">Tick who showed up, then generate. Odd numbers are fine. Ticks are remembered for next time.</p>
                 </div>
 
-                <form id="team-form" method="POST" action="{{ url_for('generate_teams') }}" class="generate-form">
-                    <button class="btn btn-primary" type="submit">Generate Teams</button>
-                </form>
+                <div class="heading-actions">
+                    <form method="POST" action="{{ url_for('clear_here') }}">
+                        <button class="btn btn-secondary" type="submit">Clear</button>
+                    </form>
+                    <form id="team-form" method="POST" action="{{ url_for('generate_teams') }}" class="generate-form">
+                        <button class="btn btn-primary" type="submit">Generate Teams</button>
+                    </form>
+                </div>
             </div>
+
+            <details class="add-player"{% if not players %} open{% endif %}>
+                <summary>+ Add someone new</summary>
+                <p class="section-copy">Rate each player from 1–10. Half-point ratings are allowed. New players start ticked as here.</p>
+                <form method="POST" class="player-form">
+                <div class="form-field form-field-wide">
+                    <label for="player_name">Player name</label>
+                    <input type="text" id="player_name" name="player_name" placeholder="e.g. Joseph" required>
+                </div>
+
+                <div class="form-field">
+                    <label for="athleticism">Athleticism</label>
+                    <small class="field-hint">Speed, stamina, strength</small>
+                    <input type="number" id="athleticism" name="athleticism" min="1" max="10" step="0.5" placeholder="1–10" required>
+                </div>
+
+                <div class="form-field">
+                    <label for="technical">Technical</label>
+                    <small class="field-hint">Touch, passing, dribbling, shooting</small>
+                    <input type="number" id="technical" name="technical" min="1" max="10" step="0.5" placeholder="1–10" required>
+                </div>
+
+                <div class="form-field">
+                    <label for="football_iq">Football IQ</label>
+                    <small class="field-hint">Reads the game, positioning, decisions</small>
+                    <input type="number" id="football_iq" name="football_iq" min="1" max="10" step="0.5" placeholder="1–10" required>
+                </div>
+
+                <div class="form-field">
+                    <label for="teamwork">Teamwork</label>
+                    <small class="field-hint">Passes, talks, tracks back, doesn't hog the ball</small>
+                    <input type="number" id="teamwork" name="teamwork" min="1" max="10" step="0.5" placeholder="1–10" required>
+                </div>
+
+                <div class="form-submit">
+                    <button class="btn btn-primary" type="submit">Add Player</button>
+                </div>
+            </form>
+            </details>
 
             {% if players %}
                 <div class="player-grid">
@@ -45,6 +89,8 @@
                                         name="player_ids"
                                         value="{{ player.id }}"
                                         form="team-form"
+                                        data-here-url="{{ url_for('set_here', player_id=player.id) }}"
+                                        {% if player.is_here %}checked{% endif %}
                                     >
                                     <span class="player-name">{{ player.name }}</span>
                                 </label>
@@ -81,51 +127,27 @@
             {% else %}
                 <div class="empty-state">
                     <h3>No players yet</h3>
-                    <p>Add your first player below to start building a squad.</p>
+                    <p>Add your first player above to start building a squad.</p>
                 </div>
             {% endif %}
         </section>
-
-        <section class="panel add-player-panel">
-            <div class="section-heading compact-heading">
-                <div>
-                    <p class="eyebrow">Step 2</p>
-                    <h2>Add Player</h2>
-                    <p class="section-copy">Rate each player from 1–10. Half-point ratings are allowed.</p>
-                </div>
-            </div>
-
-            <form method="POST" class="player-form">
-                <div class="form-field form-field-wide">
-                    <label for="player_name">Player name</label>
-                    <input type="text" id="player_name" name="player_name" placeholder="e.g. Joseph" required>
-                </div>
-
-                <div class="form-field">
-                    <label for="athleticism">Athleticism</label>
-                    <input type="number" id="athleticism" name="athleticism" min="1" max="10" step="0.5" placeholder="1–10" required>
-                </div>
-
-                <div class="form-field">
-                    <label for="technical">Technical</label>
-                    <input type="number" id="technical" name="technical" min="1" max="10" step="0.5" placeholder="1–10" required>
-                </div>
-
-                <div class="form-field">
-                    <label for="football_iq">Football IQ</label>
-                    <input type="number" id="football_iq" name="football_iq" min="1" max="10" step="0.5" placeholder="1–10" required>
-                </div>
-
-                <div class="form-field">
-                    <label for="teamwork">Teamwork</label>
-                    <input type="number" id="teamwork" name="teamwork" min="1" max="10" step="0.5" placeholder="1–10" required>
-                </div>
-
-                <div class="form-submit">
-                    <button class="btn btn-primary" type="submit">Add Player</button>
-                </div>
-            </form>
-        </section>
     </main>
+    <script>
+        // Save each tick the moment it changes, so it survives reloads and
+        // the trip to the results page. Generate Teams also saves the ticks,
+        // so if a save here ever fails, the teams are still right.
+        const hereCount = document.querySelector("#here-count");
+        const boxes = document.querySelectorAll(".player-checkbox");
+
+        boxes.forEach(function (box) {
+            box.addEventListener("change", function () {
+                fetch(box.dataset.hereUrl, {
+                    method: "POST",
+                    body: new URLSearchParams({ here: box.checked ? "1" : "0" }),
+                });
+                hereCount.textContent = document.querySelectorAll(".player-checkbox:checked").length;
+            });
+        });
+    </script>
 </body>
 </html>

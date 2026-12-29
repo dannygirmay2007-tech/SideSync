@@ -1,3 +1,4 @@
+import re
 import sqlalchemy
 from sqlalchemy import text
 
@@ -71,3 +72,62 @@ def test_upgrade_schema_adds_is_here_and_keeps_players(tmp_path):
     with engine.connect() as conn:
         assert conn.execute(text("SELECT name, is_here FROM players")).all() == [("Ace", 0)]
     engine.dispose()
+
+
+def checkbox_tag(html, player_id):
+    """The <input ...> tag of the tick box for this player."""
+    return re.search(r'<input[^>]*value="%d"[^>]*>' % player_id, html).group(0)
+
+
+def test_home_ticks_only_players_who_are_here(client, add_players):
+    a, b = add_players([("Abel", 5), ("Ben", 5)])
+    client.post(f"/players/{a}/here", data={"here": "1"})
+
+    html = client.get("/").get_data(as_text=True)
+
+    assert "checked" in checkbox_tag(html, a)
+    assert "checked" not in checkbox_tag(html, b)
+
+
+def test_home_shows_how_many_are_here(client, add_players):
+    a, b, c = add_players([("Abel", 5), ("Ben", 5), ("Cal", 5)])
+    for pid in (a, b):
+        client.post(f"/players/{pid}/here", data={"here": "1"})
+
+    html = client.get("/").get_data(as_text=True)
+
+    assert re.search(r'id="here-count"[^>]*>\s*2\s*<', html)
+
+
+def test_home_has_clear_button_and_no_even_number_text(client, add_players):
+    add_players([("Abel", 5)])
+
+    html = client.get("/").get_data(as_text=True)
+
+    assert 'action="/here/clear"' in html
+    assert "even number" not in html
+
+
+def test_add_and_edit_forms_show_rating_hints(client, add_players):
+    pid, = add_players([("Abel", 5)])
+    for page in ("/", f"/players/{pid}/edit"):
+        html = client.get(page).get_data(as_text=True)
+        for hint in ("Speed, stamina, strength", "Touch, passing, dribbling, shooting",
+                     "Reads the game, positioning, decisions",
+                     "Passes, talks, tracks back, doesn't hog the ball"):
+            assert hint in html, (page, hint)
+
+
+def test_add_form_is_open_when_there_are_no_players(client):
+    html = client.get("/").get_data(as_text=True)
+
+    assert re.search(r"<details[^>]*\bopen\b", html)
+
+
+def test_add_form_is_folded_when_there_are_players(client, add_players):
+    add_players([("Abel", 5)])
+
+    html = client.get("/").get_data(as_text=True)
+
+    assert re.search(r"<details", html)
+    assert not re.search(r"<details[^>]*\bopen\b", html)

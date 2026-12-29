@@ -18,7 +18,7 @@ Instead of relying on a single overall rating, SideSync compares players across 
 - Add, edit, and delete players
 - Store player ratings in SQLite
 - Rate players from 1–10 (half points allowed) in four soccer-specific categories
-- Select the players participating in a session
+- Tick who's here on game day; ticks are remembered until you change them, and **Clear** unticks everyone
 - Compare every possible team split and return the fairest one
 - Handle odd numbers: uneven teams with a stronger short side, or one neutral player
 - **Mix it up** for a different split that is almost as fair
@@ -86,17 +86,18 @@ Technical ability carries the most weight because it drives possession and execu
 
 5. Open the local address shown in the terminal.
 
-If you have an old `instance/sidesync.db` from before the teamwork rating was added, delete it; the app recreates it on start.
+If you have an old `instance/sidesync.db` from before the teamwork rating was added, delete it; the app recreates it on start. (Databases that already have teamwork are upgraded automatically for the "who's here" ticks.)
 
 To run the tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
 
 ## Usage
 
-1. Add each player and assign ratings for Athleticism, Technical Ability, Football IQ, and Teamwork.
-2. Select the players participating in the current game.
+1. Add each player under **+ Add someone new** and rate Athleticism, Technical Ability, Football IQ, and Teamwork (each field has a one-line hint). A new player starts ticked as here.
+2. Tick who showed up. Ticks save the moment you tap them and stay for next week, so you only untick who's missing.
 3. Choose **Generate Teams**.
 4. Review the two teams and their balance score; a lower score represents a closer matchup.
 5. With an odd number of players, switch between uneven teams and a neutral player. Use **Mix it up** for a different, almost-as-fair split.
+6. After a game, use **Mix it up** for fresh teams with the same people, or **← Change who's here** to add a late arrival and generate again.
 
 ## Project Status
 
@@ -104,9 +105,7 @@ To run the tests: `pip install -r requirements-dev.txt`, then `python -m pytest`
 
 ## Future Improvements
 
-- Add automated tests for the scoring and team-generation logic
 - Improve validation and user-facing error messages
 - Warn when the best available split is still significantly uneven
-- Add optional randomization between similarly balanced matchups
 - Deploy the application for public use
 - Explore an API-driven frontend and PostgreSQL for a future version

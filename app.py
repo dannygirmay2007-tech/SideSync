@@ -74,7 +74,8 @@ def home():
     return render_template(
         "index.html",
         players=players,
-        player_count=len(players)
+        player_count=len(players),
+        here_count=sum(1 for player in players if player.is_here),
     )
 @app.route("/players/<int:player_id>/delete", methods=["POST"])
 def delete_player(player_id):

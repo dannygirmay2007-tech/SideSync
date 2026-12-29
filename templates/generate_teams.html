@@ -83,7 +83,7 @@
         {% endif %}
 
         <div class="results-actions">
-            <a class="btn btn-secondary" href="{{ url_for('home') }}">← Back to Players</a>
+            <a class="btn btn-secondary" href="{{ url_for('home') }}">← Change who's here</a>
 
             {# Mix it up: re-send the same players and ask for a different fair split. #}
             <form method="POST" action="{{ url_for('generate_teams') }}">

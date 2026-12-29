@@ -27,21 +27,25 @@
 
                 <div class="form-field">
                     <label for="athleticism">Athleticism</label>
+                    <small class="field-hint">Speed, stamina, strength</small>
                     <input type="number" id="athleticism" name="athleticism" min="1" max="10" step="0.5" value="{{ player.athleticism }}" required>
                 </div>
 
                 <div class="form-field">
                     <label for="technical">Technical</label>
+                    <small class="field-hint">Touch, passing, dribbling, shooting</small>
                     <input type="number" id="technical" name="technical" min="1" max="10" step="0.5" value="{{ player.technical }}" required>
                 </div>
 
                 <div class="form-field">
                     <label for="football_iq">Football IQ</label>
+                    <small class="field-hint">Reads the game, positioning, decisions</small>
                     <input type="number" id="football_iq" name="football_iq" min="1" max="10" step="0.5" value="{{ player.football_iq }}" required>
                 </div>
 
                 <div class="form-field">
                     <label for="teamwork">Teamwork</label>
+                    <small class="field-hint">Passes, talks, tracks back, doesn't hog the ball</small>
                     <input type="number" id="teamwork" name="teamwork" min="1" max="10" step="0.5" value="{{ player.teamwork }}" required>
                 </div>
 
